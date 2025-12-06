@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>온라인 판매 마진 계산기 Pro</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --primary-color: #4a90e2; --secondary-color: #50e3c2; --background-color: #f4f7f9;
+            --card-background: #ffffff; --text-color: #34495e; --text-light: #7f8c8d;
+            --border-color: #e8e8e8; --success-color: #27ae60; --danger-color: #c0392b;
+            --neutral-color: #90a4ae; --flash-color: #fff9c4; --font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        }
+        @keyframes flash { 0% { background-color: var(--flash-color); } 100% { background-color: var(--card-background); } }
+
+        * { box-sizing: border-box; }
+        html { font-size: 16px; }
+        body {
+            font-family: var(--font-family);
+            display: flex; justify-content: center; align-items: flex-start;
+            min-height: 100vh; margin: 0; padding: 40px 20px;
+            background-color: var(--background-color);
+            -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;
+        }
+        .container { background: transparent; width: 100%; max-width: 1300px; }
+        h1 { text-align: center; color: var(--text-color); margin: 0 0 40px 0; font-weight: 700; letter-spacing: -0.5px; }
+        
+        .main-layout { display: grid; grid-template-columns: minmax(300px, 0.9fr) minmax(340px, 1fr) 1.2fr; gap: 30px; align-items: stretch; }
+        .card {
+            background: var(--card-background); border-radius: 12px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.05); padding: 30px;
+            display: flex; flex-direction: column;
+        }
+        .card-body { flex-grow: 1; }
+        .card-footer { margin-top: auto; padding-top: 24px; border-top: 1px solid var(--border-color); }
+        .card h2 {
+            font-size: 1.1rem; font-weight: 600; color: var(--text-color); margin: 0 0 24px 0;
+            display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--border-color); padding-bottom: 16px;
+        }
+        
+        .input-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+        .input-group { display: flex; flex-direction: column; gap: 8px; }
+        .input-group.full-width { grid-column: 1 / -1; }
+        label { font-weight: 500; font-size: 0.9rem; color: var(--text-color); display: flex; align-items: center; gap: 5px; }
+        .info-icon { color: var(--text-light); cursor: help; }
+        input[type="number"] { width: 100%; padding: 10px 12px; border: 1px solid var(--border-color); border-radius: 8px; font-size: 0.95rem; font-family: var(--font-family); transition: all 0.2s; }
+        input.input-flash { animation: flash 1s ease-out; }
+        input:disabled { background-color: #f9fafb; color: var(--text-light); cursor: not-allowed; -webkit-text-fill-color: var(--text-light); opacity: 1; }
+        input:focus { outline: none; border-color: var(--primary-color); box-shadow: 0 0 0 3px rgba(74, 144, 226, 0.15); }
+        
+        .calc-item { display: flex; justify-content: space-between; padding: 14px 0; font-size: 0.95rem; border-bottom: 1px solid #f0f2f5; align-items: center; }
+        .calc-item:first-child { padding-top: 0; } .calc-item:last-child { border-bottom: none; padding-bottom: 0; }
+        .calc-item strong { color: var(--text-color); font-weight: 500; }
+        .calc-item .value-block { text-align: right; }
+        .calc-item .value { font-weight: 600; font-size: 1rem; }
+        .calc-item .value.income { color: var(--primary-color); } .calc-item .value.expense { color: var(--danger-color); } .calc-item .value.neutral { color: var(--neutral-color); }
+        .calc-item .formula { font-size: 0.8rem; color: var(--text-light); display: block; margin-top: 2px; }
+        .final-result { margin-top: 16px; padding: 16px; background-color: #f9fafb; border-radius: 8px; }
+        .final-result .calc-item { padding: 8px 0; } .final-result strong { font-size: 1rem; } .final-result .value { font-size: 1.25rem; }
+        
+        .btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 12px; font-size: 0.95rem; font-weight: 600; border: none; border-radius: 8px; cursor: pointer; text-align: center; transition: all 0.2s; }
+        .btn i { margin-right: 5px; }
+        .btn-primary { background-color: var(--primary-color); color: white; } .btn-secondary { background-color: var(--success-color); color: white; } .btn-dark { background-color: #34495e; color: white; } .btn-light { background-color: #f0f2f5; color: var(--text-color); }
+        .btn:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+        .btn:disabled { background-color: #e0e6ed; color: var(--text-light); cursor: not-allowed; transform: none; box-shadow: none; }
+        
+        #loading-indicator { text-align: center; color: var(--text-light); font-style: italic; display: none; margin: 10px 0; }
+        .reverse-calc-wrapper { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+        .reverse-calc-group { display: flex; align-items: flex-end; gap: 10px; flex-grow: 1; }
+        .reverse-calc-group .input-group { flex-grow: 1; min-width: 120px; }
+        .reverse-calc-group label { white-space: nowrap; }
+        .reverse-calc-group .btn-dark { flex-shrink: 0; }
+        .rounding-option { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+        .rounding-option label { font-size: 0.8rem; color: var(--text-light); font-weight: 500; white-space: nowrap; margin: 0; }
+
+        .excel-card p { font-size: 0.9rem; color: var(--text-light); margin-top: -16px; margin-bottom: 24px; line-height: 1.5; }
+        .excel-card .card-body { flex-grow: 0; }
+        .excel-card .card-footer { margin-top: auto; border: none; padding-top: 0; }
+        .excel-card .btn { margin-top: 12px; }
+
+        .fee-buttons { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+        .fee-btn {
+            background-color: #f4f7f9; color: var(--text-color); border: 1px solid transparent; border-radius: 16px;
+            padding: 5px 12px; font-size: 0.85rem; font-weight: 500; cursor: pointer; transition: all 0.2s ease;
+        }
+        .fee-btn:hover { background-color: #e8eef3; transform: translateY(-1px); }
+        .fee-btn.active {
+            background-color: var(--primary-color); color: white; font-weight: 600;
+            border-color: var(--primary-color); box-shadow: 0 2px 8px rgba(74, 144, 226, 0.2);
+            transform: translateY(-1px);
+        }
+
+        @media (max-width: 1200px) { .main-layout { grid-template-columns: 1fr 1.5fr; } .excel-card { grid-column: 1 / -1; } }
+        @media (max-width: 768px) { .main-layout { grid-template-columns: 1fr; } .input-grid { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1><i class="fas fa-calculator" style="color: var(--primary-color);"></i> 온라인 판매 마진 계산기 Pro</h1>
+        <div class="main-layout">
+            <div class="card excel-card">
+                <div class="card-body">
+                    <h2><i class="fas fa-file-excel" style="color: var(--success-color);"></i> 엑셀 일괄 계산</h2>
+                    <p>우측 계산기의 '목표 마진율'과 기타 비용 설정을 기준으로 대량 계산을 실행합니다.</p>
+                </div>
+                <div class="card-footer">
+                    <button class="btn btn-primary" onclick="downloadTemplate()"><i class="fas fa-download"></i> ① 양식 다운로드</button>
+                    <label for="excel-upload-input" class="btn btn-secondary"><i class="fas fa-upload"></i> ② 엑셀 파일 업로드</label>
+                    <input type="file" id="excel-upload-input" accept=".xlsx, .xls" style="display: none;">
+                    <div id="loading-indicator"><i class="fas fa-spinner fa-spin"></i> 처리 중입니다...</div>
+                    <button id="download-result-btn" class="btn" style="background-color: #e67e22;" disabled><i class="fas fa-check-circle"></i> ③ 결과 다운로드</button>
+                </div>
+            </div>
+            <div class="card">
+                <div class="card-body">
+                    <h2><i class="fas fa-cube" style="color: var(--primary-color);"></i> 개별 상품 계산</h2>
+                    <div class="input-grid">
+                        <div class="input-group"><label for="sellingPrice">판매가</label><input type="number" id="sellingPrice" placeholder="0" oninput="calculate()"></div>
+                        <div class="input-group"><label for="supplyPriceInput">공급가<i class="fas fa-info-circle info-icon" title="몰 수수료를 제외하고 판매자에게 정산되는 금액입니다."></i></label><input type="number" id="supplyPriceInput" disabled></div>
+                        <div class="input-group"><label for="costPrice">매입가 (원가)</label><input type="number" id="costPrice" placeholder="0" oninput="calculate()"></div>
+                        <div class="input-group"><label for="shippingCost">택배비</label><input type="number" id="shippingCost" value="3000" oninput="calculate()"></div>
+                        <div class="input-group full-width">
+                            <label for="mallFee">몰 수수료 (%)</label>
+                            <input type="number" id="mallFee" value="20" oninput="manualFeeInput()">
+                            <div class="fee-buttons">
+                                <button class="fee-btn" onclick="setMallFee(10, this)">지그재그</button>
+                                <button class="fee-btn" onclick="setMallFee(10, this)">에이블리</button>
+                                <button class="fee-btn" onclick="setMallFee(8, this)">네이버</button>
+                                <button class="fee-btn" onclick="setMallFee(5, this)">자사몰</button>
+                                <button class="fee-btn" onclick="setMallFee(25, this)">롯데</button>
+                                <button class="fee-btn" onclick="setMallFee(20, this)">GS</button>
+                                <button class="fee-btn" onclick="setMallFee(27, this)">SSG</button>
+                                <button class="fee-btn" onclick="setMallFee(40, this)">로켓</button>
+                            </div>
+                        </div>
+                        <div class="input-group full-width"><label for="customerDiscount">고객 할인율 (%)</label><input type="number" id="customerDiscount" value="10" oninput="calculate()"></div>
+                        <div class="input-group"><label>몰 부담 (%)</label><input type="number" id="mallDiscountShare" oninput="updateDiscountSplit('mall')"></div>
+                        <div class="input-group"><label>판매자 부담 (%)</label><input type="number" id="sellerDiscountShare" oninput="updateDiscountSplit('seller')"></div>
+                        <div class="input-group full-width"><label for="otherCosts">기타 비용</label><input type="number" id="otherCosts" value="0" oninput="calculate()"></div>
+                    </div>
+                </div>
+                <div class="card-footer">
+                    <div class="reverse-calc-wrapper">
+                        <div class="reverse-calc-group">
+                            <div class="input-group"><label for="targetProfitRate">목표 마진율 (%)</label><input type="number" id="targetProfitRate" placeholder="15"></div>
+                        </div>
+                        <div class="rounding-option"><input type="checkbox" id="roundDownCheckbox"><label for="roundDownCheckbox">끝자리 0 맞추기</label></div>
+                    </div>
+                    <div style="margin-top: 16px; display: grid; gap: 10px;">
+                        <button class="btn btn-dark" onclick="calculateReverse()"><i class="fas fa-magic"></i> 역산</button>
+                        <button class="btn btn-light" onclick="resetCalculator()"><i class="fas fa-undo"></i> 초기화</button>
+                    </div>
+                </div>
+            </div>
+            <div class="results-panel card">
+                <h2><i class="fas fa-chart-pie" style="color: #f39c12;"></i> 계산 결과</h2>
+                <div class="card-body">
+                    <div class="calc-item"><strong>고객 최종 결제 금액</strong><div class="value-block"><span class="value neutral" id="customerPrice">0 원</span><span class="formula" id="customerPriceFormula"></span></div></div>
+                    <hr style="border: 0; height: 1px; background: #f0f2f5; margin: 0;">
+                    <div class="calc-item"><strong>(+) 총 매출 (판매가)</strong><div class="value-block"><span class="value income" id="revenue">0 원</span></div></div>
+                    <div class="calc-item"><strong>(-) 몰 수수료</strong><div class="value-block"><span class="value expense" id="mallFeeAmount">0 원</span><span class="formula" id="mallFeeFormula"></span></div></div>
+                    <div class="calc-item"><strong>(-) 판매자 부담 할인</strong><div class="value-block"><span class="value expense" id="sellerDiscountAmount">0 원</span><span class="formula" id="sellerDiscountFormula"></span></div></div>
+                    <div class="calc-item"><strong>(-) 매입가 (원가)</strong><div class="value-block"><span class="value expense" id="costPriceAmount">0 원</span></div></div>
+                    <div class="calc-item"><strong>(-) 택배비</strong><div class="value-block"><span class="value expense" id="shippingCostAmount">0 원</span></div></div>
+                    <div class="calc-item"><strong>(-) 기타 비용</strong><div class="value-block"><span class="value expense" id="otherCostsAmount">0 원</span></div></div>
+                    <div class="calc-item"><strong>(-) 부가세</strong><div class="value-block"><span class="value expense" id="vatExpense">0 원</span><span class="formula" id="vatExpenseFormula"></span></div></div>
+                    <div class="final-result">
+                        <div class="calc-item"><strong>최종 마진 (세후)</strong><span class="value" id="netProfit">0 원</span></div>
+                        <div class="calc-item"><strong>마진율 (매출 기준)</strong><span class="value" id="netProfitRate">0 %</span></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script>
+        let processedData = [];
+        let currentActiveFeeBtn = null;
+
+        function setMallFee(fee, element) {
+            document.getElementById('mallFee').value = fee;
+            document.getElementById('customerDiscount').value = 0;
+            document.getElementById('mallDiscountShare').value = 0;
+            document.getElementById('sellerDiscountShare').value = 0;
+            
+            if (currentActiveFeeBtn) {
+                currentActiveFeeBtn.classList.remove('active');
+            }
+            if (element) {
+                element.classList.add('active');
+                currentActiveFeeBtn = element;
+            }
+            calculate();
+        }
+
+        function manualFeeInput() {
+            if (currentActiveFeeBtn) {
+                currentActiveFeeBtn.classList.remove('active');
+                currentActiveFeeBtn = null;
+            }
+            calculate();
+        }
+
+        function getInputs() {
+            return {
+                sellingPrice: parseFloat(document.getElementById('sellingPrice').value) || 0,
+                costPrice: parseFloat(document.getElementById('costPrice').value) || 0,
+                shippingCost: parseFloat(document.getElementById('shippingCost').value) || 0,
+                otherCosts: parseFloat(document.getElementById('otherCosts').value) || 0,
+                mallFeeRate: parseFloat(document.getElementById('mallFee').value) || 0,
+                customerDiscountRate: parseFloat(document.getElementById('customerDiscount').value) || 0,
+                sellerDiscountShare: parseFloat(document.getElementById('sellerDiscountShare').value) || 0,
+                targetProfitRate: parseFloat(document.getElementById('targetProfitRate').value) || 0
+            };
+        }
+
+        function calculate() {
+            const i = getInputs();
+            const postCommissionPrice = i.sellingPrice * (1 - i.mallFeeRate / 100);
+            const customerDiscountAmount = i.sellingPrice * (i.customerDiscountRate / 100);
+            const customerPrice = i.sellingPrice - customerDiscountAmount;
+            const mallFeeAmount = i.sellingPrice * (i.mallFeeRate / 100);
+            const sellerDiscountBurdenAmount = i.sellingPrice * (i.sellerDiscountShare / 100);
+            const vatAmount = i.sellingPrice - (i.sellingPrice / 1.1);
+            const totalCosts = mallFeeAmount + sellerDiscountBurdenAmount + i.costPrice + i.shippingCost + i.otherCosts + vatAmount;
+            const netProfit = i.sellingPrice - totalCosts;
+            const netProfitRate = i.sellingPrice > 0 ? (netProfit / i.sellingPrice) * 100 : 0;
+            
+            document.getElementById('supplyPriceInput').value = Math.round(postCommissionPrice);
+            document.getElementById('customerPrice').textContent = formatCurrency(customerPrice);
+            document.getElementById('customerPriceFormula').textContent = `${formatCurrency(i.sellingPrice)} - ${formatCurrency(customerDiscountAmount)}`;
+            document.getElementById('revenue').textContent = formatCurrency(i.sellingPrice);
+            document.getElementById('mallFeeAmount').textContent = `- ${formatCurrency(mallFeeAmount)}`;
+            document.getElementById('mallFeeFormula').textContent = `판매가의 ${i.mallFeeRate}%`;
+            document.getElementById('sellerDiscountAmount').textContent = `- ${formatCurrency(sellerDiscountBurdenAmount)}`;
+            document.getElementById('sellerDiscountFormula').textContent = `판매가의 ${i.sellerDiscountShare}%`;
+            document.getElementById('costPriceAmount').textContent = `- ${formatCurrency(i.costPrice)}`;
+            document.getElementById('shippingCostAmount').textContent = `- ${formatCurrency(i.shippingCost)}`;
+            document.getElementById('otherCostsAmount').textContent = `- ${formatCurrency(i.otherCosts)}`;
+            document.getElementById('vatExpense').textContent = `- ${formatCurrency(vatAmount)}`;
+            document.getElementById('vatExpenseFormula').textContent = `판매가 / 1.1`;
+            document.getElementById('netProfit').textContent = formatCurrency(netProfit);
+            document.getElementById('netProfitRate').textContent = `${netProfitRate.toFixed(2)} %`;
+            
+            const netProfitElement = document.getElementById('netProfit');
+            netProfitElement.classList.remove('income', 'expense');
+            if (netProfit > 0) netProfitElement.classList.add('income'); else if (netProfit < 0) netProfitElement.classList.add('expense');
+        }
+        
+        function updateDiscountSplit(source) {
+            const totalDiscount = parseFloat(document.getElementById('customerDiscount').value) || 0;
+            const mallShareEl = document.getElementById('mallDiscountShare');
+            const sellerShareEl = document.getElementById('sellerDiscountShare');
+            let mallShare = parseFloat(mallShareEl.value) || 0;
+            let sellerShare = parseFloat(sellerShareEl.value) || 0;
+
+            if (source === 'mall') {
+                sellerShareEl.value = totalDiscount - mallShare;
+            } else if (source === 'seller') {
+                mallShareEl.value = totalDiscount - sellerShare;
+            }
+            calculate();
+        }
+
+        function calculateReverse() {
+            const newSellingPrice = reverseCalculatePrice();
+            if (newSellingPrice === null) return;
+            const shouldRoundDown = document.getElementById('roundDownCheckbox').checked;
+            let finalSellingPrice = shouldRoundDown ? Math.floor(newSellingPrice / 10) * 10 : Math.round(newSellingPrice);
+            const sellingPriceInput = document.getElementById('sellingPrice');
+            sellingPriceInput.value = finalSellingPrice;
+            sellingPriceInput.classList.add('input-flash');
+            setTimeout(() => sellingPriceInput.classList.remove('input-flash'), 1000);
+            calculate();
+        }
+
+        function reverseCalculatePrice(costPriceOverride) {
+            const i = getInputs();
+            const costPrice = costPriceOverride !== undefined ? costPriceOverride : i.costPrice;
+            const fixedCosts = costPrice + i.shippingCost + i.otherCosts;
+            const targetMargin = i.targetProfitRate / 100;
+            const mallFeeDecimal = i.mallFeeRate / 100;
+            const sellerDiscountDecimal = i.sellerDiscountShare / 100;
+            const denominator = (1 / 1.1) - targetMargin - mallFeeDecimal - sellerDiscountDecimal;
+            if (denominator <= 0) {
+                if (costPriceOverride === undefined) alert("해당 마진율은 달성할 수 없습니다.");
+                return null;
+            }
+            return fixedCosts / denominator;
+        }
+
+        function resetCalculator() {
+            document.getElementById('sellingPrice').value = '';
+            document.getElementById('costPrice').value = '';
+            document.getElementById('otherCosts').value = '0';
+            document.getElementById('targetProfitRate').value = '';
+            document.getElementById('customerDiscount').value = '10';
+            document.getElementById('mallDiscountShare').value = '0';
+            document.getElementById('sellerDiscountShare').value = '0';
+            document.getElementById('mallFee').value = '20';
+            if (currentActiveFeeBtn) {
+                currentActiveFeeBtn.classList.remove('active');
+                currentActiveFeeBtn = null;
+            }
+            calculate();
+        }
+
+        function downloadTemplate() {
+            const ws = XLSX.utils.json_to_sheet([{"모델명": "", "상품코드": "", "도착가": ""}]);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "양식");
+            XLSX.writeFile(wb, "마진계산_양식.xlsx");
+        }
+        
+        document.getElementById('excel-upload-input').addEventListener('change', function(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const i = getInputs();
+            if (i.targetProfitRate <= 0) {
+                alert("엑셀 업로드 전, 먼저 '목표 마진율'을 0보다 큰 값으로 입력해주세요.");
+                event.target.value = ''; return;
+            }
+            
+            const loadingIndicator = document.getElementById('loading-indicator');
+            const downloadBtn = document.getElementById('download-result-btn');
+            loadingIndicator.style.display = 'block';
+            downloadBtn.disabled = true;
+            processedData = [];
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const wb = XLSX.read(data, {type: 'array'});
+                    const ws = wb.Sheets[wb.SheetNames[0]];
+                    const json = XLSX.utils.sheet_to_json(ws);
+
+                    json.forEach(row => {
+                        const costPrice = parseFloat(row['도착가']);
+                        if (isNaN(costPrice)) return;
+                        const newSellingPrice = reverseCalculatePrice(costPrice);
+                        if (newSellingPrice === null) return;
+                        const finalSellingPrice = Math.floor(newSellingPrice / 10) * 10;
+                        const supplyPrice = finalSellingPrice * (1 - i.mallFeeRate / 100);
+
+                        processedData.push({
+                            "모델명": row['모델명'], "상품코드": row['상품코드'], "도착가": costPrice,
+                            "적용된 목표 마진율 (%)": i.targetProfitRate, "계산된 판매가": finalSellingPrice,
+                            "공급가 (수수료 제외)": Math.floor(supplyPrice / 10) * 10,
+                            "고객 최종 결제 금액": Math.round(finalSellingPrice * (1 - i.customerDiscountRate / 100))
+                        });
+                    });
+                } catch (error) {
+                    alert("엑셀 파일을 처리하는 중 오류가 발생했습니다. 파일 형식이 올바른지 확인해주세요.");
+                } finally {
+                    loadingIndicator.style.display = 'none';
+                    if (processedData.length > 0) downloadBtn.disabled = false;
+                    event.target.value = '';
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        });
+
+        document.getElementById('download-result-btn').addEventListener('click', () => {
+            const ws = XLSX.utils.json_to_sheet(processedData);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "계산결과");
+            XLSX.writeFile(wb, "마진계산_결과.xlsx");
+        });
+
+        function formatCurrency(amount) { return Math.round(amount).toLocaleString('ko-KR') + ' 원'; }
+        
+        window.onload = () => {
+            document.getElementById('mallDiscountShare').value = '5';
+            document.getElementById('sellerDiscountShare').value = '5';
+            calculate();
+        };
+    </script>
+</body>
+</html>
